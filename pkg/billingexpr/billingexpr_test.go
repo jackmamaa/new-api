@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/stretchr/testify/require"
 )
 
 // ---------------------------------------------------------------------------
@@ -244,6 +245,36 @@ func TestRequestProbeMultipleRulesMultiply(t *testing.T) {
 	}
 	if math.Abs(cost-5) > 1e-6 {
 		t.Errorf("cost = %f, want 5", cost)
+	}
+}
+
+func TestMaxDimProbe(t *testing.T) {
+	const rule = `maxdim("size") != nil && maxdim("size") >= 2560 ? 2 : 1`
+	cases := []struct {
+		name string
+		body string
+		want float64
+	}{
+		{"square hits threshold", `{"size":"2576x2576"}`, 2},
+		{"large square hits threshold", `{"size":"2880x2880"}`, 2},
+		{"landscape uses longer edge", `{"size":"2880x1024"}`, 2},
+		{"portrait uses longer edge", `{"size":"1024x2880"}`, 2},
+		{"below threshold", `{"size":"1024x1536"}`, 1},
+		{"auto size is not numeric", `{"size":"auto"}`, 1},
+		{"missing size", `{}`, 1},
+		{"uppercase separator", `{"size":"2576X2576"}`, 2},
+		{"malformed size", `{"size":"2576"}`, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cost, _, err := billingexpr.RunExprWithRequest(
+				rule,
+				billingexpr.TokenParams{},
+				billingexpr.RequestInput{Body: []byte(tc.body)},
+			)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, cost)
+		})
 	}
 }
 

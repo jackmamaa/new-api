@@ -930,7 +930,7 @@ export const formatDynamicPriceSummary = (billingExpr, t, groupRatio = 1) => {
   const varLabels = BILLING_PRICING_VARS.map((v) => [v.key, v.label]);
 
   const hasTimeCondition = /\b(?:hour|minute|weekday|month|day)\(/.test(exprBody);
-  const hasRequestCondition = /\b(?:param|header)\(/.test(exprBody);
+  const hasRequestCondition = /\b(?:param|header|maxdim)\(/.test(exprBody);
 
   const tags = [];
   if (tierCount > 1) tags.push(`${tierCount}${t('档')}`);

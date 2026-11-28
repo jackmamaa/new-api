@@ -64,6 +64,7 @@ import {
   MATCH_LT,
   MATCH_LTE,
   MATCH_RANGE,
+  SOURCE_GPT_MAX_EDGE,
   SOURCE_HEADER,
   SOURCE_PARAM,
   SOURCE_TIME,
@@ -71,6 +72,7 @@ import {
   buildRequestRuleExpr,
   combineBillingExpr,
   createEmptyCondition,
+  createEmptyGPTMaxEdgeCondition,
   createEmptyRuleGroup,
   createEmptyTimeCondition,
   getRequestRuleMatchOptions,
@@ -896,7 +898,8 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
             {t('Functions')}: <code>tier(name, value)</code>, <code>max</code>,{' '}
             <code>min</code>, <code>ceil</code>, <code>floor</code>,{' '}
             <code>abs</code>, <code>header(name)</code>,{' '}
-            <code>param(path)</code>, <code>has(source, text)</code>
+            <code>param(path)</code>, <code>maxdim(path)</code>,{' '}
+            <code>has(source, text)</code>
           </div>
         </AlertDescription>
       </Alert>
@@ -967,16 +970,20 @@ function RuleConditionRow({
         return timeFunc
     }
   }
-  const sourceLabel =
-    condition.source === SOURCE_PARAM
-      ? t('Body param')
-      : condition.source === SOURCE_HEADER
-        ? t('Header')
-        : t('Time')
+  let sourceLabel = t('Time')
+  if (condition.source === SOURCE_PARAM) {
+    sourceLabel = t('Body param')
+  } else if (condition.source === SOURCE_HEADER) {
+    sourceLabel = t('Header')
+  } else if (condition.source === SOURCE_GPT_MAX_EDGE) {
+    sourceLabel = t('GPT max edge length')
+  }
 
   const handleSourceChange = (source: string) => {
     if (source === SOURCE_TIME) {
       onChange(createEmptyTimeCondition())
+    } else if (source === SOURCE_GPT_MAX_EDGE) {
+      onChange(createEmptyGPTMaxEdgeCondition())
     } else if (source === SOURCE_HEADER || source === SOURCE_PARAM) {
       onChange({
         ...createEmptyCondition(),
@@ -1100,51 +1107,59 @@ function RuleConditionRow({
     </>
   )
 
-  const renderParamHeaderCondition = (phCond: ParamHeaderCondition) => (
-    <>
-      <Input
-        value={phCond.path}
-        onChange={(event) => onChange({ ...phCond, path: event.target.value })}
-        placeholder={
-          phCond.source === SOURCE_HEADER ? 'X-Header-Name' : 'service_tier'
-        }
-        className='w-44'
-      />
-      <Select
-        items={[
-          ...matchOptions.map((option) => ({
-            value: option.value,
-            label: getMatchLabel(option.value),
-          })),
-        ]}
-        value={phCond.mode}
-        onValueChange={(v) => v !== null && handleModeChange(v)}
-      >
-        <SelectTrigger className='w-32' size='sm'>
-          <SelectValue>{getMatchLabel(phCond.mode)}</SelectValue>
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          <SelectGroup>
-            {matchOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {getMatchLabel(option.value)}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {phCond.mode !== MATCH_EXISTS && (
+  const renderParamHeaderCondition = (phCond: ParamHeaderCondition) => {
+    let pathPlaceholder = 'service_tier'
+    if (phCond.source === SOURCE_HEADER) {
+      pathPlaceholder = 'X-Header-Name'
+    } else if (phCond.source === SOURCE_GPT_MAX_EDGE) {
+      pathPlaceholder = 'size'
+    }
+    return (
+      <>
         <Input
-          value={phCond.value}
+          value={phCond.path}
           onChange={(event) =>
-            onChange({ ...phCond, value: event.target.value })
+            onChange({ ...phCond, path: event.target.value })
           }
-          placeholder={t('Value')}
+          placeholder={pathPlaceholder}
           className='w-44'
         />
-      )}
-    </>
-  )
+        <Select
+          items={[
+            ...matchOptions.map((option) => ({
+              value: option.value,
+              label: getMatchLabel(option.value),
+            })),
+          ]}
+          value={phCond.mode}
+          onValueChange={(v) => v !== null && handleModeChange(v)}
+        >
+          <SelectTrigger className='w-32' size='sm'>
+            <SelectValue>{getMatchLabel(phCond.mode)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {matchOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {getMatchLabel(option.value)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        {phCond.mode !== MATCH_EXISTS && (
+          <Input
+            value={phCond.value}
+            onChange={(event) =>
+              onChange({ ...phCond, value: event.target.value })
+            }
+            placeholder={t('Value')}
+            className='w-44'
+          />
+        )}
+      </>
+    )
+  }
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
@@ -1152,18 +1167,22 @@ function RuleConditionRow({
         items={[
           { value: SOURCE_PARAM, label: t('Body param') },
           { value: SOURCE_HEADER, label: t('Header') },
+          { value: SOURCE_GPT_MAX_EDGE, label: t('GPT max edge length') },
           { value: SOURCE_TIME, label: t('Time') },
         ]}
         value={condition.source}
         onValueChange={(v) => v !== null && handleSourceChange(v)}
       >
-        <SelectTrigger className='w-28' size='sm'>
+        <SelectTrigger className='w-40' size='sm'>
           <SelectValue>{sourceLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             <SelectItem value={SOURCE_PARAM}>{t('Body param')}</SelectItem>
             <SelectItem value={SOURCE_HEADER}>{t('Header')}</SelectItem>
+            <SelectItem value={SOURCE_GPT_MAX_EDGE}>
+              {t('GPT max edge length')}
+            </SelectItem>
             <SelectItem value={SOURCE_TIME}>{t('Time')}</SelectItem>
           </SelectGroup>
         </SelectContent>
@@ -1314,7 +1333,7 @@ function RuleGroupCard({
             <span className='text-muted-foreground text-xs'>/</span>
             <Label className='text-xs'>{t('Fixed price')}</Label>
             <div className='relative'>
-              <span className='text-muted-foreground pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs'>
+              <span className='text-muted-foreground pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs'>
                 $
               </span>
               <DraftNumberInput
@@ -1551,6 +1570,7 @@ Important: len is NOT affected by auto-exclusion. Tier conditions should use len
 - ceil(x), floor(x), abs(x) — ceiling, floor, absolute value
 - header(name) — reads a request header
 - param(path) — reads a request body JSON path (gjson syntax)
+- maxdim(path) — reads a "WxH" string (e.g. GPT image size "2576x2576") and returns the longer edge
 - has(source, substr) — substring check
 - hour(tz), minute(tz), weekday(tz), month(tz), day(tz) — time functions, tz is a timezone like "Asia/Shanghai"
 

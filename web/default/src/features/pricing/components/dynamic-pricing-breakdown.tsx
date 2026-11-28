@@ -33,6 +33,7 @@ import {
   MATCH_GTE,
   MATCH_LT,
   MATCH_RANGE,
+  SOURCE_GPT_MAX_EDGE,
   SOURCE_TIME,
   normalizeTierLabel,
   parseTiersFromExpr,
@@ -133,6 +134,16 @@ function describeCondition(
       [MATCH_LT]: '<',
     }
     return `${fn} ${opMap[cond.mode] || '='} ${cond.value} (${tz})`
+  }
+  if (cond.source === SOURCE_GPT_MAX_EDGE) {
+    const opMap: Record<string, string> = {
+      eq: '=',
+      gt: '>',
+      gte: '≥',
+      lt: '<',
+      lte: '≤',
+    }
+    return `${t('GPT max edge length')} (${cond.path || 'size'}) ${opMap[cond.mode] || '='} ${cond.value}`
   }
   const src = cond.source === 'header' ? t('Header') : t('Body param')
   const path = cond.path || ''

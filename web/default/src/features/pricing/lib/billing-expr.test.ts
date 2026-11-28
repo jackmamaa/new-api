@@ -69,11 +69,32 @@ describe('request rule expressions round-trip through the editor parser', () => 
       ],
     },
     {
+      name: 'GPT max edge comparison',
+      groups: [
+        {
+          conditions: [
+            {
+              source: 'gpt_max_edge',
+              path: 'size',
+              mode: 'gte',
+              value: '2560',
+            },
+          ],
+          multiplier: '1.5',
+        },
+      ],
+    },
+    {
       name: 'param contains',
       groups: [
         {
           conditions: [
-            { source: 'param', path: 'prompt', mode: 'contains', value: 'fast' },
+            {
+              source: 'param',
+              path: 'prompt',
+              mode: 'contains',
+              value: 'fast',
+            },
           ],
           multiplier: '1.5',
         },
@@ -114,9 +135,7 @@ describe('request rule expressions round-trip through the editor parser', () => 
           multiplier: '2',
         },
         {
-          conditions: [
-            { source: 'param', path: 'n', mode: 'gte', value: '2' },
-          ],
+          conditions: [{ source: 'param', path: 'n', mode: 'gte', value: '2' }],
           multiplier: '1.2',
         },
       ],
@@ -125,7 +144,10 @@ describe('request rule expressions round-trip through the editor parser', () => 
 
   for (const { name, groups } of cases) {
     test(name, () => {
-      assert.deepEqual(tryParseRequestRuleExpr(buildRequestRuleExpr(groups)), groups)
+      assert.deepEqual(
+        tryParseRequestRuleExpr(buildRequestRuleExpr(groups)),
+        groups
+      )
     })
   }
 })

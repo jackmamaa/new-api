@@ -2033,6 +2033,7 @@
     "GC Count": "Кол-во GC",
     "GC executed": "GC выполнен",
     "GC execution failed": "Ошибка выполнения GC",
+    "GPT max edge length": "Максимальная сторона GPT",
     "Gemini": "Gemini",
     "Gemini Batch Embed Contents": "Пакетные embeddings Gemini",
     "Gemini Embed Content": "Embedding контента Gemini",

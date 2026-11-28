@@ -2033,6 +2033,7 @@
     "GC Count": "Nombre de GC",
     "GC executed": "GC exécuté",
     "GC execution failed": "Échec de l'exécution du GC",
+    "GPT max edge length": "Longueur du bord maximal GPT",
     "Gemini": "Gemini",
     "Gemini Batch Embed Contents": "Gemini Batch Embed Contents",
     "Gemini Embed Content": "Gemini Embed Content",

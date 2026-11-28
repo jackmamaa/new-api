@@ -38,6 +38,7 @@ import { BILLING_EXTRA_VARS, BILLING_CACHE_VAR_MAP, BILLING_CONDITION_VARS } fro
 import {
   createEmptyCondition,
   createEmptyTimeCondition,
+  createEmptyGPTMaxEdgeCondition,
   createEmptyRuleGroup,
   createEmptyTimeRuleGroup,
   getRequestRuleMatchOptions,
@@ -52,6 +53,7 @@ import {
   MATCH_RANGE,
   MATCH_GTE,
   SOURCE_HEADER,
+  SOURCE_GPT_MAX_EDGE,
   SOURCE_PARAM,
   SOURCE_TIME,
   TIME_FUNCS,
@@ -892,7 +894,8 @@ function RawExprEditor({ exprString, onChange, t }) {
               <code>max(a, b)</code>, <code>min(a, b)</code>,{' '}
               <code>ceil(x)</code>, <code>floor(x)</code>,{' '}
               <code>abs(x)</code>, <code>header(name)</code>,{' '}
-              <code>param(path)</code>, <code>has(source, text)</code>
+              <code>param(path)</code>, <code>maxdim(path)</code>,{' '}
+              <code>has(source, text)</code>
             </div>
           </div>
         }
@@ -1029,14 +1032,17 @@ function RuleConditionRow({ cond, onChange, onRemove, t }) {
       onChange={(value) => {
         if (value === SOURCE_TIME) {
           onChange(normalizeCondition({ source: SOURCE_TIME, timeFunc: 'hour', timezone: 'Asia/Shanghai', mode: MATCH_GTE }));
+        } else if (value === SOURCE_GPT_MAX_EDGE) {
+          onChange(normalizeCondition(createEmptyGPTMaxEdgeCondition()));
         } else {
           onChange(normalizeCondition({ source: value, path: '', mode: MATCH_EQ }));
         }
       }}
-      style={{ width: 110 }}
+      style={{ width: 150 }}
     >
       <Select.Option value={SOURCE_PARAM}>{t('请求参数')}</Select.Option>
       <Select.Option value={SOURCE_HEADER}>{t('请求头')}</Select.Option>
+      <Select.Option value={SOURCE_GPT_MAX_EDGE}>{t('GPT系列最大边长')}</Select.Option>
       <Select.Option value={SOURCE_TIME}>{t('时间条件')}</Select.Option>
     </Select>
   );
@@ -1130,7 +1136,13 @@ function RuleConditionRow({ cond, onChange, onRemove, t }) {
       <Input
         size='small'
         value={normalized.path}
-        placeholder={normalized.source === SOURCE_HEADER ? t('例如 anthropic-beta') : t('例如 service_tier')}
+        placeholder={
+          normalized.source === SOURCE_HEADER
+            ? t('例如 anthropic-beta')
+            : normalized.source === SOURCE_GPT_MAX_EDGE
+              ? 'size'
+              : t('例如 service_tier')
+        }
         onChange={(value) => onChange({ ...normalized, path: value })}
       />
       {removeBtn}
@@ -1266,6 +1278,7 @@ p 和 c 是兜底变量，代表所有没有被表达式单独定价的 token。
 - ceil(x)、floor(x)、abs(x) — 向上取整、向下取整、绝对值
 - header(name) — 读取请求头
 - param(path) — 读取请求体 JSON 路径（gjson 语法）
+- maxdim(path) — 读取 "WxH" 字符串（如 GPT 图片 size "2576x2576"）并返回较长边
 - has(source, substr) — 子字符串检查
 - hour(tz)、minute(tz)、weekday(tz)、month(tz)、day(tz) — 时间函数，tz 为时区如 "Asia/Shanghai"
 

@@ -77,6 +77,7 @@ Powered by [expr-lang/expr](https://github.com/expr-lang/expr). Expressions are 
 |----------|-----------|---------|
 | `tier` | `tier(name, value) → float64` | Records which pricing tier matched; must wrap the cost expression |
 | `param` | `param(path) → any` | Reads a JSON path from the request body (uses gjson) |
+| `maxdim` | `maxdim(path) → any` | Reads a `"WxH"` string from the request body and returns its longer edge (e.g. GPT image `size`); `nil` when absent or unparseable |
 | `header` | `header(key) → string` | Reads a request header value |
 | `has` | `has(source, substr) → bool` | Substring check |
 | `hour` | `hour(tz) → int` | Current hour in timezone (0-23) |
@@ -106,17 +107,20 @@ tier("base", p * 2 + c * 8 + img * 2.5)
 
 # Multimodal with audio
 tier("base", p * 0.43 + c * 3.06 + img * 0.78 + ai * 3.81 + ao * 15.11)
+
+# Request rule: GPT image max edge ≥ 2560 (size "2576x2576" / "2880x2880")
+tier("base", p * 2 + c * 8) * (maxdim("size") != nil && maxdim("size") >= 2560 ? 1.5 : 1)
 ```
 
-### Request Rules (appended after `|||`)
+### Request Rules
 
-Request-conditional multipliers are appended to the expression after a `|||` separator:
+Request-conditional multipliers are ordinary factors appended to the base expression with `*`, shaped as `(condition ? multiplier : 1)`:
 
 ```
-tier("base", p * 5 + c * 25)|||when(header("anthropic-beta") has "fast-mode") * 6
+(tier("base", p * 5 + c * 25)) * (header("anthropic-beta") != "" && has(header("anthropic-beta"), "fast-mode") ? 6 : 1)
 ```
 
-These are parsed and applied separately by the request rule system.
+The editor builds these factors and parses them back for display; the backend evaluates them as part of the single expression. `param`/`maxdim` return `nil` when the value is absent and `header` returns an empty string, so comparison conditions must guard with `!= nil` / `!= ""`.
 
 ---
 

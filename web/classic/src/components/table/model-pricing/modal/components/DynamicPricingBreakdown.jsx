@@ -25,6 +25,7 @@ import { BILLING_PRICING_VARS } from '../../../../../constants';
 import {
   splitBillingExprAndRequestRules,
   tryParseRequestRuleExpr,
+  SOURCE_GPT_MAX_EDGE,
   SOURCE_TIME,
   MATCH_RANGE,
   MATCH_EQ,
@@ -72,6 +73,10 @@ function describeCondition(cond, t) {
     }
     const opMap = { [MATCH_EQ]: '=', [MATCH_GTE]: '≥', [MATCH_LT]: '<' };
     return `${fn} ${opMap[cond.mode] || '='} ${cond.value} (${tz})`;
+  }
+  if (cond.source === SOURCE_GPT_MAX_EDGE) {
+    const opMap = { eq: '=', gt: '>', gte: '≥', lt: '<', lte: '≤' };
+    return `${t('GPT系列最大边长')} (${cond.path || 'size'}) ${opMap[cond.mode] || '='} ${cond.value}`;
   }
   const src = cond.source === 'header' ? t('请求头') : t('请求参数');
   const path = cond.path || '';

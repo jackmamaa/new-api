@@ -2033,6 +2033,7 @@
     "GC Count": "GC 回数",
     "GC executed": "GC 実行完了",
     "GC execution failed": "GC 実行失敗",
+    "GPT max edge length": "GPT の最大辺長",
     "Gemini": "Gemini",
     "Gemini Batch Embed Contents": "Gemini 一括埋め込みコンテンツ",
     "Gemini Embed Content": "Gemini 埋め込みコンテンツ",

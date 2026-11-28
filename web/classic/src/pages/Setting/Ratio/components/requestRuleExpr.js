@@ -1,6 +1,7 @@
 export const SOURCE_PARAM = 'param';
 export const SOURCE_HEADER = 'header';
 export const SOURCE_TIME = 'time';
+export const SOURCE_GPT_MAX_EDGE = 'gpt_max_edge';
 
 export const MATCH_EQ = 'eq';
 export const MATCH_CONTAINS = 'contains';
@@ -50,6 +51,10 @@ export function createEmptyTimeCondition() {
   };
 }
 
+export function createEmptyGPTMaxEdgeCondition() {
+  return { source: SOURCE_GPT_MAX_EDGE, path: 'size', mode: MATCH_GTE, value: '' };
+}
+
 // ---------------------------------------------------------------------------
 // Group creators
 // ---------------------------------------------------------------------------
@@ -87,6 +92,15 @@ export function getRequestRuleMatchOptions(source, t) {
       { value: MATCH_RANGE, label: t('跨夜范围') },
     ];
   }
+  if (source === SOURCE_GPT_MAX_EDGE) {
+    return [
+      { value: MATCH_EQ, label: t('等于') },
+      { value: MATCH_GT, label: t('大于') },
+      { value: MATCH_GTE, label: t('大于等于') },
+      { value: MATCH_LT, label: t('小于') },
+      { value: MATCH_LTE, label: t('小于等于') },
+    ];
+  }
   const base = [
     { value: MATCH_EQ, label: t('等于') },
     { value: MATCH_CONTAINS, label: t('包含') },
@@ -113,7 +127,9 @@ export function normalizeCondition(cond) {
     ? SOURCE_TIME
     : cond?.source === SOURCE_HEADER
       ? SOURCE_HEADER
-      : SOURCE_PARAM;
+      : cond?.source === SOURCE_GPT_MAX_EDGE
+        ? SOURCE_GPT_MAX_EDGE
+        : SOURCE_PARAM;
 
   if (source === SOURCE_TIME) {
     const timeFunc = TIME_FUNCS.includes(cond?.timeFunc) ? cond.timeFunc : 'hour';
@@ -134,7 +150,7 @@ export function normalizeCondition(cond) {
   const mode = options.some((item) => item.value === cond?.mode) ? cond.mode : MATCH_EQ;
   return {
     source,
-    path: cond?.path || '',
+    path: cond?.path || (source === SOURCE_GPT_MAX_EDGE ? 'size' : ''),
     mode,
     value: cond?.value == null ? '' : String(cond.value),
   };
@@ -229,6 +245,14 @@ function buildRequestConditionExpr(cond) {
   const path = normalized.path.trim();
   if (!path) return '';
 
+  if (normalized.source === SOURCE_GPT_MAX_EDGE) {
+    const opMap = { [MATCH_EQ]: '==', [MATCH_GT]: '>', [MATCH_GTE]: '>=', [MATCH_LT]: '<', [MATCH_LTE]: '<=' };
+    const numText = String(normalized.value).trim();
+    if (!NUMERIC_LITERAL_REGEX.test(numText)) return '';
+    const fn = `maxdim(${JSON.stringify(path)})`;
+    return `${fn} != nil && ${fn} ${opMap[normalized.mode] || '=='} ${numText}`;
+  }
+
   const sourceExpr = normalized.source === SOURCE_HEADER
     ? `header(${JSON.stringify(path)})`
     : `param(${JSON.stringify(path)})`;
@@ -318,7 +342,13 @@ function tryParseRequestCondition(expr) {
   const tc = tryParseTimeCondition(expr);
   if (tc) return tc;
 
-  let m = expr.match(/^header\("([^"]+)"\) != ""$/);
+  let m = expr.match(/^maxdim\("([^"]+)"\) != nil && maxdim\("([^"]+)"\) (==|>|>=|<|<=) ([\d.eE+-]+)$/);
+  if (m && m[1] === m[2]) {
+    const opMap = { '==': MATCH_EQ, '>': MATCH_GT, '>=': MATCH_GTE, '<': MATCH_LT, '<=': MATCH_LTE };
+    return { source: SOURCE_GPT_MAX_EDGE, path: m[1], mode: opMap[m[3]], value: m[4] };
+  }
+
+  m = expr.match(/^header\("([^"]+)"\) != ""$/);
   if (m) return { source: SOURCE_HEADER, path: m[1], mode: MATCH_EXISTS, value: '' };
 
   m = expr.match(/^param\("([^"]+)"\) != nil$/);

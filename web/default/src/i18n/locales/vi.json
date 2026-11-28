@@ -2033,6 +2033,7 @@
     "GC Count": "Số lần GC",
     "GC executed": "GC đã thực thi",
     "GC execution failed": "Thực thi GC thất bại",
+    "GPT max edge length": "Độ dài cạnh tối đa GPT",
     "Gemini": "Song Tử",
     "Gemini Batch Embed Contents": "Gemini Batch Embed Contents",
     "Gemini Embed Content": "Gemini Embed Content",
